@@ -3,3 +3,5 @@ gtfs-realtime-bindings==1.0.0
 protobuf>=5.29.0
 kafka-python-ng==2.2.3
 python-dotenv==1.0.1
+psycopg2-binary==2.9.10
+pg8000==1.31.2
