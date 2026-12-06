@@ -1,31 +1,145 @@
 {
   "uid": "sydney-live-transit-ops",
-  "title": "Sydney Live Transit Operations",
-  "tags": ["sydney", "transit", "kafka", "flink"],
+  "title": "Sydney Live Transit Operations Center",
+  "tags": ["sydney", "tfnsw", "kafka", "flink", "realtime"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5s",
   "time": {
-    "from": "now-30m",
+    "from": "now-1h",
     "to": "now"
   },
   "panels": [
     {
       "id": 1,
-      "type": "geomap",
-      "title": "Live Delayed Trains Map (Sydney Network)",
-      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 0 },
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "postgres-sydney-transit"
-      },
+      "type": "stat",
+      "title": "Active Trains (Latest Window)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
       "targets": [
         {
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT alert_time AS time, latitude, longitude, route_id, delay_minutes, severity FROM transit_delay_alerts WHERE alert_time > NOW() - INTERVAL '2 hours';"
+          "rawSql": "SELECT COALESCE(SUM(active_trains), 0) AS active_trains FROM transit_route_metrics WHERE window_end = (SELECT MAX(window_end) FROM transit_route_metrics);"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Delayed Trains (Last 30m)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(DISTINCT trip_id) AS delayed_trips FROM transit_delay_alerts WHERE alert_time > NOW() - INTERVAL '30 minutes';"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 3 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Worst Delay (Last 30m)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(ROUND(MAX(delay_minutes)::numeric, 1), 0) AS max_delay FROM transit_delay_alerts WHERE alert_time > NOW() - INTERVAL '30 minutes';"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 3 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Network Avg Speed",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(ROUND(AVG(avg_speed_kmh)::numeric, 1), 0) AS net_speed FROM transit_route_metrics WHERE window_end > NOW() - INTERVAL '15 minutes';"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocitykmh",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 15 },
+              { "color": "green", "value": 30 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 5,
+      "type": "geomap",
+      "title": "Live Delayed Trains Map (Greater Sydney & Illawarra)",
+      "gridPos": { "h": 12, "w": 14, "x": 0, "y": 4 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT DISTINCT ON (trip_id) alert_time AS time, latitude, longitude, route_id, vehicle_id, next_stop_id, delay_minutes, severity FROM transit_delay_alerts WHERE alert_time > NOW() - INTERVAL '1 hour' ORDER BY trip_id, alert_time DESC;"
         }
       ],
       "fieldConfig": {
@@ -42,17 +156,8 @@
         }
       },
       "options": {
-        "view": {
-          "id": "coords",
-          "lat": -33.87,
-          "lon": 151.1,
-          "zoom": 9
-        },
-        "controls": {
-          "showZoom": true,
-          "mouseWheelZoom": true,
-          "showAttribution": true
-        },
+        "view": { "id": "coords", "lat": -33.87, "lon": 151.1, "zoom": 9 },
+        "controls": { "showZoom": true, "mouseWheelZoom": true, "showAttribution": true },
         "tooltip": { "mode": "details" },
         "layers": [
           {
@@ -64,7 +169,7 @@
               "showLegend": true,
               "style": {
                 "color": { "field": "delay_minutes" },
-                "size": { "field": "delay_minutes", "min": 6, "max": 16, "fixed": 7 },
+                "size": { "field": "delay_minutes", "min": 7, "max": 18, "fixed": 8 },
                 "opacity": 0.85,
                 "symbol": { "mode": "fixed", "fixed": "img/icons/marker/circle.svg" }
               }
@@ -74,45 +179,110 @@
       }
     },
     {
-      "id": 2,
-      "type": "timeseries",
-      "title": "Average Speed by Sydney Trains Line (km/h)",
-      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 12 },
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "postgres-sydney-transit"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "rawSql": "SELECT window_end AS time, route_id AS metric, avg_speed_kmh AS value FROM transit_route_metrics ORDER BY window_end DESC LIMIT 200;"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "velocitykmh"
-        }
-      }
-    },
-    {
-      "id": 3,
-      "type": "table",
-      "title": "Live Delay Alerts Feed",
-      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 12 },
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "postgres-sydney-transit"
-      },
+      "id": 6,
+      "type": "bargauge",
+      "title": "Max Delay by Sydney Trains Route (Last 1h)",
+      "gridPos": { "h": 6, "w": 10, "x": 14, "y": 4 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
       "targets": [
         {
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT alert_time, route_id, vehicle_id, next_stop_id, delay_minutes, severity FROM transit_delay_alerts ORDER BY alert_time DESC LIMIT 20;"
+          "rawSql": "SELECT route_id, ROUND(MAX(delay_minutes)::numeric, 1) AS max_delay_mins FROM transit_delay_alerts WHERE alert_time > NOW() - INTERVAL '1 hour' GROUP BY route_id ORDER BY max_delay_mins DESC LIMIT 8;"
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "min": 0,
+          "max": 45,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 3 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        }
+      },
+      "options": { "orientation": "horizontal", "displayMode": "gradient", "showUnfilled": true }
+    },
+    {
+      "id": 7,
+      "type": "piechart",
+      "title": "Route Congestion Status Breakdown",
+      "gridPos": { "h": 6, "w": 10, "x": 14, "y": 10 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT congestion_status, COUNT(*) AS windows FROM transit_route_metrics WHERE window_end > NOW() - INTERVAL '1 hour' GROUP BY congestion_status;"
+        }
+      ],
+      "options": { "pieType": "donut", "legend": { "displayMode": "list", "placement": "right" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Rolling Average Speed by Line (km/h)",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT window_end AS time, route_id AS metric, avg_speed_kmh AS value FROM transit_route_metrics WHERE $__timeFilter(window_end) ORDER BY window_end ASC;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocitykmh",
+          "custom": { "lineWidth": 2, "fillOpacity": 15, "spanNulls": true }
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Live Delay Alerts Feed (Severity Highlighted)",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgres-sydney-transit" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT alert_time, route_id, vehicle_id, next_stop_id, delay_minutes, speed_kmh, severity FROM transit_delay_alerts ORDER BY alert_time DESC LIMIT 25;"
+        }
+      ],
+      "fieldConfig": {
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "delay_minutes" },
+            "properties": [
+              { "id": "unit", "value": "m" },
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "green", "value": null },
+                    { "color": "yellow", "value": 3 },
+                    { "color": "red", "value": 10 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
