@@ -1,0 +1,118 @@
+{
+  "uid": "sydney-live-transit-ops",
+  "title": "Sydney Live Transit Operations",
+  "tags": ["sydney", "transit", "kafka", "flink"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "geomap",
+      "title": "Live Delayed Trains Map (Sydney Network)",
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 0 },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres-sydney-transit"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT alert_time AS time, latitude, longitude, route_id, delay_minutes, severity FROM transit_delay_alerts WHERE alert_time > NOW() - INTERVAL '2 hours';"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 3 },
+              { "color": "red", "value": 10 }
+            ]
+          },
+          "color": { "mode": "thresholds" }
+        }
+      },
+      "options": {
+        "view": {
+          "id": "coords",
+          "lat": -33.87,
+          "lon": 151.1,
+          "zoom": 9
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": true,
+          "showAttribution": true
+        },
+        "tooltip": { "mode": "details" },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Delayed Trains",
+            "tooltip": true,
+            "location": { "mode": "auto" },
+            "config": {
+              "showLegend": true,
+              "style": {
+                "color": { "field": "delay_minutes" },
+                "size": { "field": "delay_minutes", "min": 6, "max": 16, "fixed": 7 },
+                "opacity": 0.85,
+                "symbol": { "mode": "fixed", "fixed": "img/icons/marker/circle.svg" }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Average Speed by Sydney Trains Line (km/h)",
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 12 },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres-sydney-transit"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT window_end AS time, route_id AS metric, avg_speed_kmh AS value FROM transit_route_metrics ORDER BY window_end DESC LIMIT 200;"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocitykmh"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Live Delay Alerts Feed",
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 12 },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres-sydney-transit"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT alert_time, route_id, vehicle_id, next_stop_id, delay_minutes, severity FROM transit_delay_alerts ORDER BY alert_time DESC LIMIT 20;"
+        }
+      ]
+    }
+  ]
+}
